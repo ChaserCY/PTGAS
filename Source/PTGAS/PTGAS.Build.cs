@@ -20,7 +20,7 @@ public class PTGAS : ModuleRules
 			"GameplayAbilities",
 			"Puerts",
 			"JsEnv",
-			"Http",
+			"HTTP",
 			"Json",
 			"JsonUtilities"
 			
