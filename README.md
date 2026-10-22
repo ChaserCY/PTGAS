@@ -69,6 +69,7 @@ TypeScript/
 └── Examples/                     8 个「主动调用 UE」示例，不参与打包
 
 Plugins/PuertsTagGenerator/       自制插件：GameplayTag → TS 常量
+Plugins/PTGCommandRunner/         自制插件：编辑器工具栏一键执行命令（当前配置为 node build.js）
 Plugins/Puerts/                   官方插件（1.0.5）
 ```
 
@@ -88,6 +89,8 @@ cd TypeScript && node build.js
 ```
 
 > **注意**：第 2、3 步都不可省略。引擎实际加载的是 `Content/JavaScript/bundle.js` 这一个文件（由 esbuild 打包，约 60 KB），散装的 `.js` 不参与运行。只跑 `tsc` 不跑 `build.js`，改动不会生效。
+>
+> 第 3 步也可以不离开编辑器：工具栏上的 **PTG Command Runner** 按钮执行的就是 `node build.js`（见「自制插件」）。
 
 新增蓝图 TS 文件后，`FileWatcher.ts` 会自动把 import 追加到 `MainGame.ts`；也可以用 `ScanImports.ts` 批量补一次。
 
@@ -195,9 +198,23 @@ FLiveJSModuleLoader::Search(模块名)
 
 ## 自制插件
 
-**PuertsTagGenerator** — 编辑器模块，监听 GameplayTag 树的变化，0.5 秒防抖后把全部标签生成为 TypeScript 常量（当前 30 个），挂在 `globalThis.TagsfromPlugin` 上。生成的标签会带上父标签与引擎内置标签，因此数量通常多于 `DefaultGameplayTags.ini` 里手写的条目（当前 23 条）。
+### PuertsTagGenerator
+
+编辑器模块，监听 GameplayTag 树的变化，0.5 秒防抖后把全部标签生成为 TypeScript 常量（当前 30 个），挂在 `globalThis.TagsfromPlugin` 上。生成的标签会带上父标签与引擎内置标签，因此数量通常多于 `DefaultGameplayTags.ini` 里手写的条目（当前 23 条）。
 
 生成的文件用 `new UE.GameplayTag()` 逐个建实例而非对象字面量——字面量会崩 GAS 的 C++ 接口。输出路径可在 `项目设置 → Puerts Tag Generator` 配置，默认 `TypeScript/Gen/GameplayTags.gen.ts`。
+
+### PTGCommandRunner
+
+编辑器模块，在关卡编辑器工具栏和 `窗口` 菜单加一个按钮，点击后执行 `项目设置 → 插件 → PTG Command Runner` 里配置的 cmd 命令。
+
+- 用 `FMonitoredProcess` 起 `cmd.exe /c`，输出逐行打到 Output Log（前缀 `[PTG]`），结束时右下角弹通知并给出耗时与 ExitCode
+- 可选 `chcp 65001` 解决中文乱码；可选自动切到 Output Log 标签
+- 防重入：上一条命令没结束时拒绝执行；模块卸载时 `Cancel` 掉子进程
+
+本工程把它配置成了 `node build.js`、工作目录 `TypeScript/`，也就是把「快速开始」的第 3 步做成了一键按钮。
+
+> 换机器时注意：`Config/DefaultEditor.ini` 里的 `WorkingDirectory` 是写死的本机绝对路径，需要改成自己的 `TypeScript/` 路径。留空会用项目根目录，而那里没有 `build.js`。
 
 ## 地图一览
 
@@ -208,9 +225,18 @@ FLiveJSModuleLoader::Search(模块名)
 | `Http_Map` | 冷更测试图，绑定版本检查与进度回调 |
 | `HotReloadTransition_Map` | 热更用的空过渡关卡 |
 
+## 文档
+
+| 文档 | 内容 |
+|---|---|
+| `doc/HOTUPDATE-PLAN.md` | 模块化增量热更的技术可行性计划书（v5），含源码级依据与分阶段执行方案 |
+| `doc/PTGAS_项目Bug历史与风险汇总.md` | 已发生 Bug 详表（11 个）+ 由当前代码推导的高危风险清单（R1–R13） |
+| `doc/校招UE客户端-项目拷打面试题.md` | 围绕本项目的面试手册：GAS / 热更 / 性能 / 基础八股 |
+| `doc/项目自述稿-2分钟.md` | 两分钟项目自述稿（含停顿标记与一分钟压缩版） |
+
 ## 注意事项（踩过的坑）
 
-- **改了 TS 必须跑两步**：`tsc` 只更新散装 `.js`，引擎读的是 `bundle.js`，漏掉 `node build.js` 改动就是不生效。
+- **改了 TS 必须跑两步**：`tsc` 只更新散装 `.js`，引擎读的是 `bundle.js`，漏掉 `node build.js` 改动就是不生效。第 3 步可以用编辑器工具栏的 PTG Command Runner 按钮代替。
 - **热更文件落在 `Saved/`，不覆盖包体**：安装目录里的那份始终是可回退的干净基线；打包版 `Saved` 会解析到 `%LOCALAPPDATA%\<项目名>\Saved\`，装在 `Program Files` 下也写得进去。
 - **两个版本文件是分开的**：冷更写 `cold_version.json`、热更写 `hot_version.json`，否则一套更新会把另一套的版本号覆盖掉。
 - **热更/切关后按键失灵**：`BP_Player` 的 `AddMappingContext()` / `BindKey()` 都带重试（最多 40 次 × 50ms = 2 秒）。因为切关 + 重启虚拟机后，`PlayerController` 与 EnhancedInput 子系统不一定已经就绪，且角色的 `EnhancedInputComponent` 要等 Controller 附身之后才创建。
