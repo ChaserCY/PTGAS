@@ -26,6 +26,12 @@
 *.a
 *.lib
 
+# Puerts ships prebuilt V8 libraries required to build the plugin.
+!/Plugins/Puerts/ThirdParty/v8_10.6.194/Lib/**/*.a
+!/Plugins/Puerts/ThirdParty/v8_10.6.194/Lib/**/*.lib
+!/Plugins/Puerts/ThirdParty/v8_10.6.194/Lib/**/*.dll
+!/Plugins/Puerts/ThirdParty/v8_10.6.194/Lib/**/*.dylib
+
 # Executables
 *.exe
 *.out
